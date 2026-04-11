@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 ScanStatus = Literal["queued", "running", "completed", "failed"]
 Severity = Literal["critical", "high", "medium", "low"]
+FindingSource = Literal["aws_live", "mock"]
 
 
 class ScanRequest(BaseModel):
@@ -18,6 +19,7 @@ class ScanRequest(BaseModel):
 
 class Finding(BaseModel):
     id: str
+    source: FindingSource
     resource_type: str
     resource_id: str
     severity: Severity
@@ -34,6 +36,7 @@ class ScanSummary(BaseModel):
     region: str
     status: ScanStatus
     message: str
+    notes: list[str] = Field(default_factory=list)
     created_at: datetime
     completed_at: Optional[datetime] = None
     findings_count: int

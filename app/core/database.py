@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS scans (
     region TEXT NOT NULL,
     status TEXT NOT NULL,
     message TEXT NOT NULL,
+    notes_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     completed_at TEXT
 );
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS scans (
 CREATE TABLE IF NOT EXISTS findings (
     id TEXT PRIMARY KEY,
     scan_id TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'mock',
     resource_type TEXT NOT NULL,
     resource_id TEXT NOT NULL,
     severity TEXT NOT NULL,
@@ -55,3 +57,19 @@ def get_connection() -> sqlite3.Connection:
 def init_database() -> None:
     with get_connection() as connection:
         connection.executescript(SCHEMA)
+        _ensure_column(connection, "scans", "notes_json", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(connection, "findings", "source", "TEXT NOT NULL DEFAULT 'mock'")
+
+
+def _ensure_column(
+    connection: sqlite3.Connection,
+    table_name: str,
+    column_name: str,
+    definition: str,
+) -> None:
+    existing_columns = {
+        row["name"]
+        for row in connection.execute(f"PRAGMA table_info({table_name})").fetchall()
+    }
+    if column_name not in existing_columns:
+        connection.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}")

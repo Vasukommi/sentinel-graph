@@ -11,8 +11,8 @@ def save_scan(scan: ScanDetail) -> None:
         connection.execute(
             """
             INSERT INTO scans (
-                scan_id, cloud_provider, account_name, region, status, message, created_at, completed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                scan_id, cloud_provider, account_name, region, status, message, notes_json, created_at, completed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 scan.scan_id,
@@ -21,6 +21,7 @@ def save_scan(scan: ScanDetail) -> None:
                 scan.region,
                 scan.status,
                 scan.message,
+                json.dumps(scan.notes),
                 scan.created_at.isoformat(),
                 scan.completed_at.isoformat() if scan.completed_at else None,
             ),
@@ -28,14 +29,15 @@ def save_scan(scan: ScanDetail) -> None:
         connection.executemany(
             """
             INSERT INTO findings (
-                id, scan_id, resource_type, resource_id, severity, control_id, title, description,
+                id, scan_id, source, resource_type, resource_id, severity, control_id, title, description,
                 recommended_fix
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
                     finding.id,
                     scan.scan_id,
+                    finding.source,
                     finding.resource_type,
                     finding.resource_id,
                     finding.severity,
@@ -60,6 +62,7 @@ def list_scans() -> list[ScanSummary]:
                 scans.region,
                 scans.status,
                 scans.message,
+                scans.notes_json,
                 scans.created_at,
                 scans.completed_at,
                 COUNT(findings.id) AS findings_count
@@ -78,6 +81,7 @@ def list_scans() -> list[ScanSummary]:
             region=row["region"],
             status=row["status"],
             message=row["message"],
+            notes=json.loads(row["notes_json"]),
             created_at=row["created_at"],
             completed_at=row["completed_at"],
             findings_count=row["findings_count"],
@@ -90,7 +94,8 @@ def get_scan(scan_id: str) -> Optional[ScanDetail]:
     with get_connection() as connection:
         row = connection.execute(
             """
-            SELECT scan_id, cloud_provider, account_name, region, status, message, created_at, completed_at
+            SELECT scan_id, cloud_provider, account_name, region, status, message, notes_json, created_at,
+                   completed_at
             FROM scans
             WHERE scan_id = ?
             """,
@@ -111,6 +116,7 @@ def get_scan(scan_id: str) -> Optional[ScanDetail]:
         region=row["region"],
         status=row["status"],
         message=row["message"],
+        notes=json.loads(row["notes_json"]),
         created_at=row["created_at"],
         completed_at=row["completed_at"],
         findings_count=len(findings),
@@ -129,7 +135,8 @@ def get_findings(scan_id: str) -> Optional[list[Finding]]:
 
         rows = connection.execute(
             """
-            SELECT id, resource_type, resource_id, severity, control_id, title, description, recommended_fix
+            SELECT id, source, resource_type, resource_id, severity, control_id, title, description,
+                   recommended_fix
             FROM findings
             WHERE scan_id = ?
             ORDER BY severity DESC, title ASC
@@ -140,6 +147,7 @@ def get_findings(scan_id: str) -> Optional[list[Finding]]:
     return [
         Finding(
             id=row["id"],
+            source=row["source"],
             resource_type=row["resource_type"],
             resource_id=row["resource_id"],
             severity=row["severity"],
@@ -156,7 +164,8 @@ def get_finding(scan_id: str, finding_id: str) -> Optional[Finding]:
     with get_connection() as connection:
         row = connection.execute(
             """
-            SELECT id, resource_type, resource_id, severity, control_id, title, description, recommended_fix
+            SELECT id, source, resource_type, resource_id, severity, control_id, title, description,
+                   recommended_fix
             FROM findings
             WHERE scan_id = ? AND id = ?
             """,
@@ -168,6 +177,7 @@ def get_finding(scan_id: str, finding_id: str) -> Optional[Finding]:
 
     return Finding(
         id=row["id"],
+        source=row["source"],
         resource_type=row["resource_type"],
         resource_id=row["resource_id"],
         severity=row["severity"],

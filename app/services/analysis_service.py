@@ -46,6 +46,7 @@ def request_openai_finding_analysis(scan: ScanDetail, finding: Finding) -> Findi
                     f"- scan_id: {scan.scan_id}\n\n"
                     f"Finding:\n"
                     f"- finding_id: {finding.id}\n"
+                    f"- source: {finding.source}\n"
                     f"- resource_type: {finding.resource_type}\n"
                     f"- resource_id: {finding.resource_id}\n"
                     f"- severity: {finding.severity}\n"

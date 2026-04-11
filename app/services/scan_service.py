@@ -9,12 +9,12 @@ from app.repositories.scan_repository import (
     save_scan,
 )
 from app.schemas.scan import ScanDetail, ScanRequest, ScanSummary
-from app.services.scanner import build_mock_findings
+from app.services.scanner import build_scan_findings
 
 
 def create_scan(payload: ScanRequest) -> ScanDetail:
     created_at = datetime.now(timezone.utc)
-    findings = build_mock_findings(payload)
+    scan_result = build_scan_findings(payload)
     completed_at = datetime.now(timezone.utc)
 
     scan = ScanDetail(
@@ -25,12 +25,13 @@ def create_scan(payload: ScanRequest) -> ScanDetail:
         status="completed",
         message=(
             f"Scan completed for {payload.account_name} in {payload.region}. "
-            f"Sentinel-Graph identified {len(findings)} findings."
+            f"Sentinel-Graph identified {len(scan_result.findings)} findings."
         ),
+        notes=scan_result.notes,
         created_at=created_at,
         completed_at=completed_at,
-        findings_count=len(findings),
-        findings=findings,
+        findings_count=len(scan_result.findings),
+        findings=scan_result.findings,
     )
     save_scan(scan)
     return scan
