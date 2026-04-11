@@ -1,6 +1,8 @@
+import json
 from typing import Optional
 
 from app.core.database import get_connection
+from app.schemas.analysis import FindingAnalysis
 from app.schemas.scan import Finding, ScanDetail, ScanSummary
 
 
@@ -148,3 +150,80 @@ def get_findings(scan_id: str) -> Optional[list[Finding]]:
         )
         for row in rows
     ]
+
+
+def get_finding(scan_id: str, finding_id: str) -> Optional[Finding]:
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT id, resource_type, resource_id, severity, control_id, title, description, recommended_fix
+            FROM findings
+            WHERE scan_id = ? AND id = ?
+            """,
+            (scan_id, finding_id),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return Finding(
+        id=row["id"],
+        resource_type=row["resource_type"],
+        resource_id=row["resource_id"],
+        severity=row["severity"],
+        control_id=row["control_id"],
+        title=row["title"],
+        description=row["description"],
+        recommended_fix=row["recommended_fix"],
+    )
+
+
+def save_finding_analysis(analysis: FindingAnalysis) -> None:
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT OR REPLACE INTO finding_analyses (
+                finding_id, scan_id, model, risk_summary, impact, reasoning_json,
+                remediation_steps_json, terraform_fix, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                analysis.finding_id,
+                analysis.scan_id,
+                analysis.model,
+                analysis.risk_summary,
+                analysis.impact,
+                json.dumps(analysis.reasoning),
+                json.dumps(analysis.remediation_steps),
+                analysis.terraform_fix,
+                analysis.created_at.isoformat(),
+            ),
+        )
+
+
+def get_finding_analysis(scan_id: str, finding_id: str) -> Optional[FindingAnalysis]:
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT finding_id, scan_id, model, risk_summary, impact, reasoning_json,
+                   remediation_steps_json, terraform_fix, created_at
+            FROM finding_analyses
+            WHERE scan_id = ? AND finding_id = ?
+            """,
+            (scan_id, finding_id),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return FindingAnalysis(
+        finding_id=row["finding_id"],
+        scan_id=row["scan_id"],
+        model=row["model"],
+        risk_summary=row["risk_summary"],
+        impact=row["impact"],
+        reasoning=json.loads(row["reasoning_json"]),
+        remediation_steps=json.loads(row["remediation_steps_json"]),
+        terraform_fix=row["terraform_fix"],
+        created_at=row["created_at"],
+    )

@@ -26,6 +26,20 @@ CREATE TABLE IF NOT EXISTS findings (
     recommended_fix TEXT NOT NULL,
     FOREIGN KEY (scan_id) REFERENCES scans(scan_id)
 );
+
+CREATE TABLE IF NOT EXISTS finding_analyses (
+    finding_id TEXT PRIMARY KEY,
+    scan_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    risk_summary TEXT NOT NULL,
+    impact TEXT NOT NULL,
+    reasoning_json TEXT NOT NULL,
+    remediation_steps_json TEXT NOT NULL,
+    terraform_fix TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (scan_id) REFERENCES scans(scan_id),
+    FOREIGN KEY (finding_id) REFERENCES findings(id)
+);
 """
 
 
